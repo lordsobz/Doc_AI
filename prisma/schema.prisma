@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  ANALYST
+  REVIEWER
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum RuleStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ComplianceStatus {
+  PASS
+  NEEDS_REVIEW
+  FAIL
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  name         String?
+  role         UserRole          @default(ANALYST)
+  chatSessions ChatSession[]
+  documents    Document[]
+  analyses     DocumentAnalysis[] @relation("AnalysisAuthor")
+  auditLogs    AuditLog[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model ChatSession {
+  id        String    @id @default(cuid())
+  title     String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Message {
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role       MessageRole
+  content    String      @db.Text
+  createdAt  DateTime    @default(now())
+}
+
+model Document {
+  id            String             @id @default(cuid())
+  userId        String
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName      String
+  fileType      String
+  storageUrl    String?
+  extractedText String?            @db.Text
+  detectedType  String?
+  analyses      DocumentAnalysis[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model Rule {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  title       String
+  category    String
+  status      RuleStatus    @default(DRAFT)
+  versions    RuleVersion[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model RuleVersion {
+  id                String    @id @default(cuid())
+  ruleId            String
+  rule              Rule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  version           String
+  effectiveDate     DateTime
+  isActive          Boolean   @default(false)
+  sourceReference   String?
+  checklistJson     Json
+  fullText          String?   @db.Text
+  createdAt         DateTime  @default(now())
+
+  @@unique([ruleId, version])
+}
+
+model DocumentAnalysis {
+  id                 String           @id @default(cuid())
+  documentId         String
+  document           Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  analyzedByUserId   String
+  analyzedByUser     User             @relation("AnalysisAuthor", fields: [analyzedByUserId], references: [id], onDelete: Restrict)
+  complianceStatus   ComplianceStatus
+  classification     String
+  score              Int
+  resultJson         Json
+  ruleSnapshotJson   Json
+  createdAt          DateTime         @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action     String
+  targetType String
+  targetId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+}
