@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat-panel";
 import { DocumentChecker } from "@/components/document-checker";
+import { RulesAdmin } from "@/components/rules-admin";
 
-type ViewMode = "chat" | "document";
+type ViewMode = "chat" | "document" | "rules";
 
 type SessionSummary = {
   id: string;
@@ -22,7 +23,12 @@ export function WorkspaceShell() {
   async function loadSessions() {
     const response = await fetch("/api/chat/sessions", { cache: "no-store" });
     const data = await response.json();
-    setSessions(data.sessions || []);
+    const nextSessions = data.sessions || [];
+    setSessions(nextSessions);
+
+    if (!currentSessionId && nextSessions.length > 0) {
+      setCurrentSessionId((previous) => previous ?? nextSessions[0].id);
+    }
   }
 
   useEffect(() => {
@@ -33,6 +39,11 @@ export function WorkspaceShell() {
     setMode("chat");
     setCurrentSessionId(null);
     setComposerKey((value) => value + 1);
+  }
+
+  function handleOpenSession(sessionId: string) {
+    setMode("chat");
+    setCurrentSessionId(sessionId);
   }
 
   return (
@@ -58,37 +69,51 @@ export function WorkspaceShell() {
             >
               Kiểm tra tài liệu
             </button>
+            <button
+              type="button"
+              className={`nav-item ${mode === "rules" ? "active" : ""}`}
+              onClick={() => setMode("rules")}
+            >
+              Quản lý quy định
+            </button>
           </nav>
 
           {mode === "chat" ? (
             <div className="session-list">
-              {sessions.map((session) => (
-                <button
-                  key={session.id}
-                  type="button"
-                  className={`session-item ${currentSessionId === session.id ? "active" : ""}`}
-                  onClick={() => {
-                    setMode("chat");
-                    setCurrentSessionId(session.id);
-                  }}
-                >
-                  <strong>{session.title}</strong>
-                  <span>{session.preview}</span>
-                </button>
-              ))}
+              {sessions.length ? (
+                sessions.map((session) => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    className={`session-item ${currentSessionId === session.id ? "active" : ""}`}
+                    onClick={() => handleOpenSession(session.id)}
+                  >
+                    <strong>{session.title || "Cuộc trò chuyện"}</strong>
+                    <span>{session.preview || "Chưa có nội dung xem trước."}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="empty-state">Chưa có cuộc trò chuyện nào.</div>
+              )}
             </div>
           ) : null}
         </div>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-note">@GiangTr</div>
+          <div className="sidebar-note">Trợ lý nội bộ</div>
         </div>
       </aside>
 
       <section className="main-shell">
         <header className="topbar">
           <div>
-            <h1>{mode === "chat" ? "Trợ lý AI" : "Kiểm tra tài liệu"}</h1>
+            <h1>
+              {mode === "chat"
+                ? "Trợ lý AI"
+                : mode === "document"
+                  ? "Kiểm tra tài liệu"
+                  : "Quản lý quy định"}
+            </h1>
           </div>
         </header>
 
@@ -101,8 +126,10 @@ export function WorkspaceShell() {
               onSessionChange={setCurrentSessionId}
               onMessageSaved={loadSessions}
             />
-          ) : (
+          ) : mode === "document" ? (
             <DocumentChecker />
+          ) : (
+            <RulesAdmin />
           )}
         </div>
       </section>

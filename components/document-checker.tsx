@@ -6,27 +6,47 @@ import type { AnalysisResult } from "@/lib/types";
 export function DocumentChecker() {
   const [documentText, setDocumentText] = useState("");
   const [documentTypeHint, setDocumentTypeHint] = useState("policy");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
 
   async function handleAnalyze(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!documentText.trim()) return;
+    if (!documentText.trim() && !selectedFile) return;
 
     setLoading(true);
+    setErrorMessage("");
+
     try {
+      const formData = new FormData();
+      formData.append("documentTypeHint", documentTypeHint);
+
+      if (documentText.trim()) {
+        formData.append("documentText", documentText);
+      }
+
+      if (selectedFile) {
+        formData.append("file", selectedFile);
+      }
+
       const response = await fetch("/api/analyze", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ documentText, documentTypeHint })
+        body: formData
       });
 
       const data = await response.json();
+
+      if (!response.ok) {
+        setResult(null);
+        setErrorMessage(data.error || "Phân tích thất bại.");
+        return;
+      }
+
       setResult(data.result);
     } catch (error) {
       setResult(null);
+      setErrorMessage("Không thể kết nối tới dịch vụ phân tích.");
     } finally {
       setLoading(false);
     }
@@ -48,12 +68,32 @@ export function DocumentChecker() {
           </button>
         </div>
 
+        <label className="file-picker">
+          <span>Chọn tệp `.txt` hoặc `.pdf`</span>
+          <input
+            type="file"
+            accept=".txt,.pdf,text/plain,application/pdf"
+            onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+          />
+        </label>
+
+        {selectedFile ? <div className="file-meta">Tệp đã chọn: {selectedFile.name}</div> : null}
+
         <textarea
           value={documentText}
           onChange={(event) => setDocumentText(event.target.value)}
-          placeholder="Dán nội dung tài liệu để phân loại và kiểm tra..."
+          placeholder="Dán nội dung tài liệu để phân loại và kiểm tra... Hoặc tải tệp lên ở phía trên."
         />
       </form>
+
+      {errorMessage ? (
+        <div className="analysis-panel">
+          <div className="analysis-card">
+            <span className="label">Lỗi</span>
+            <p>{errorMessage}</p>
+          </div>
+        </div>
+      ) : null}
 
       {result ? (
         <div className="analysis-panel">

@@ -16,7 +16,8 @@ type ChatPanelProps = {
 
 const welcomeMessage: Message = {
   role: "assistant",
-  content: "Xin chào, hôm nay tôi có thể giúp gì cho bạn?"
+  content:
+    "Xin chào, tôi đang ở chế độ trợ lý nội bộ. Bạn có thể hỏi đáp, kiểm tra quy định, hoặc rà soát nội dung tài liệu."
 };
 
 export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSaved }: ChatPanelProps) {
@@ -34,7 +35,7 @@ export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSa
       const response = await fetch(`/api/chat/sessions/${sessionId}`, { cache: "no-store" });
       const data = await response.json();
 
-      if (data.session?.messages?.length) {
+      if (response.ok && data.session?.messages?.length) {
         setMessages(data.session.messages);
       } else {
         setMessages([welcomeMessage]);
@@ -46,9 +47,10 @@ export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSa
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!question.trim()) return;
+    if (!question.trim() || loading) return;
 
-    const nextMessages = [...messages, { role: "user" as const, content: question.trim() }];
+    const userQuestion = question.trim();
+    const nextMessages = [...messages, { role: "user" as const, content: userQuestion }];
     setMessages(nextMessages);
     setQuestion("");
     setLoading(true);
@@ -61,12 +63,23 @@ export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSa
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          question: nextMessages[nextMessages.length - 1].content,
+          question: userQuestion,
           sessionId
         })
       });
 
       const data = await response.json();
+
+      if (!response.ok) {
+        setMessages([
+          ...nextMessages,
+          {
+            role: "assistant",
+            content: data.error || "Không thể xử lý yêu cầu trò chuyện."
+          }
+        ]);
+        return;
+      }
 
       if (data.sessionId) {
         onSessionChange(data.sessionId);
@@ -79,13 +92,14 @@ export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSa
           content: data.answer || "Tôi chưa thể trả lời ở thời điểm này."
         }
       ]);
-      onMessageSaved();
+
+      await onMessageSaved();
     } catch (error) {
       setMessages([
         ...nextMessages,
         {
           role: "assistant",
-          content: "Dịch vụ trò chuyện không thể phản hồi. Hay kiểm tra cấu hình API và thử lại."
+          content: "Dịch vụ trò chuyện không thể phản hồi. Hãy kiểm tra cấu hình và thử lại."
         }
       ]);
     } finally {
@@ -115,7 +129,7 @@ export function ChatPanel({ sessionId, composerKey, onSessionChange, onMessageSa
         <div className="composer-actions">
           <span className="composer-hint">Enter để gửi, Shift + Enter để xuống dòng</span>
           <button type="submit" disabled={loading}>
-            {loading ? "Đang trả lời" : "Gửi"}
+            {loading ? "Đang trả lời..." : "Gửi"}
           </button>
         </div>
       </form>

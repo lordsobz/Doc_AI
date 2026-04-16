@@ -8,7 +8,7 @@ import { getActiveRulesSnapshot } from "@/lib/rules";
 
 const chatSchema = z.object({
   question: z.string().min(3).max(4000),
-  sessionId: z.string().min(1).optional()
+  sessionId: z.string().min(1).optional().nullable()
 });
 
 export async function POST(request: Request) {
@@ -25,6 +25,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ answer, sessionId: session.id });
   } catch (error) {
-    return NextResponse.json({ error: "Không thể xử lý yêu cầu trò chuyện." }, { status: 400 });
+    console.error("Chat route error:", error);
+    const message = error instanceof Error ? error.message : "Khong the xu ly yeu cau tro chuyen.";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

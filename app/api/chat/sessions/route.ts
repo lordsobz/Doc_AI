@@ -16,6 +16,7 @@ export async function GET() {
       }))
     });
   } catch (error) {
-    return NextResponse.json({ error: "Không thể tải danh sách cuộc trò chuyện." }, { status: 400 });
+    const message = error instanceof Error ? error.message : "Khong the tai danh sach cuoc tro chuyen.";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }
